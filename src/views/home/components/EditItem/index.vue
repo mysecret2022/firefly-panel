@@ -83,8 +83,24 @@ const show = computed({
   },
 })
 
+function autoPrefixUrl(u?: string): string {
+  if (!u) return ''
+  u = u.trim()
+  if (!u) return ''
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(u) || u.startsWith('//'))
+    return u
+  if (/^(javascript:|mailto:|tel:)/i.test(u))
+    return u
+  return `http://${u}`
+}
+
 async function editApi() {
   submitLoading.value = true
+  if (model.value.url)
+    model.value.url = autoPrefixUrl(model.value.url)
+  if (model.value.lanUrl)
+    model.value.lanUrl = autoPrefixUrl(model.value.lanUrl)
+
   try {
     const { code, data, msg } = await edit<Panel.ItemInfo>(model.value)
     if (code === 0) {

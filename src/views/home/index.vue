@@ -126,18 +126,45 @@ function getOptimalUrl(item?: Panel.ItemInfo | null): string {
   return targetUrl || ''
 }
 
+// 智能规范化网址：如果缺失 http:// 或 https:// 协议头，自动智能补全，防止被浏览器误当成站内相对路径
+function normalizeUrl(url?: string): string {
+  if (!url)
+    return ''
+  url = url.trim()
+  if (!url)
+    return ''
+
+  // 已经包含协议头 (如 http://, https://, ftp://) 或协议相对路径 (//)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url) || url.startsWith('//'))
+    return url
+
+  // 特殊协议 (如 javascript:, mailto:, tel:)
+  if (/^(javascript:|mailto:|tel:)/i.test(url))
+    return url
+
+  // 用户直接输入域名或 IP+端口（如 read.003520.xyz 或 192.168.1.5:8080）
+  // 自动补齐 http:// 前缀
+  return `http://${url}`
+}
+
 function openPage(openMethod: number, url: string, title?: string) {
+  const targetUrl = normalizeUrl(url)
+  if (!targetUrl)
+    return
+
   switch (openMethod) {
     case 1:
-      window.location.href = url
+      window.location.href = targetUrl
       break
     case 2:
-      window.open(url)
+      // 必须指定 _blank 与 noopener,noreferrer
+      // 彻底解除新窗口与当前导航站的渲染主线程与 window.opener 绑定，实现系统独立进程秒级响应
+      window.open(targetUrl, '_blank', 'noopener,noreferrer')
       break
     case 3:
       windowShow.value = true
-      windowSrc.value = url
-      windowTitle.value = title || url
+      windowSrc.value = targetUrl
+      windowTitle.value = title || targetUrl
       windowIframeIsLoad.value = true
       break
 
@@ -154,6 +181,18 @@ function handleItemClick(itemGroupIndex: number, item: Panel.ItemInfo) {
 
   const jumpUrl = getOptimalUrl(item)
   openPage(item.openMethod, jumpUrl, item.title)
+}
+
+function handleItemAuxClick(e: MouseEvent, itemGroupIndex: number, item: Panel.ItemInfo) {
+  if (e.button === 1) { // 鼠标中键 (滚轮点击)
+    e.preventDefault()
+    if (items.value[itemGroupIndex] && items.value[itemGroupIndex].sortStatus)
+      return
+
+    const jumpUrl = normalizeUrl(getOptimalUrl(item))
+    if (jumpUrl)
+      window.open(jumpUrl, '_blank', 'noopener,noreferrer')
+  }
 }
 
 function handWindowIframeIdLoad(payload: Event) {
@@ -195,7 +234,7 @@ function handleRightMenuSelect(key: string | number) {
   const jumpUrl = getOptimalUrl(currentRightSelectItem.value)
   switch (key) {
     case 'newWindows':
-      window.open(jumpUrl)
+      window.open(normalizeUrl(jumpUrl), '_blank', 'noopener,noreferrer')
       break
     case 'openWanUrl':
       if (currentRightSelectItem.value)
@@ -542,6 +581,7 @@ function handleAddItem(itemIconGroupId?: number) {
                       :icon-text-icon-hide-title="panelState.panelConfig.iconTextIconHideTitle || false"
                       :style="PanelPanelConfigStyleEnum.info"
                       @click="handleItemClick(itemGroupIndex, item)"
+                      @auxclick="handleItemAuxClick($event, itemGroupIndex, item)"
                     />
                   </div>
 
@@ -579,6 +619,7 @@ function handleAddItem(itemIconGroupId?: number) {
                       :icon-text-icon-hide-title="panelState.panelConfig.iconTextIconHideTitle || false"
                       :style="1"
                       @click="handleItemClick(itemGroupIndex, item)"
+                      @auxclick="handleItemAuxClick($event, itemGroupIndex, item)"
                     />
                   </div>
 

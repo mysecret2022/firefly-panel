@@ -356,6 +356,25 @@ func applyDatabaseRestore(data SiteBackupData, currentUser models.User) error {
 	isAdmin := currentUser.Role == 1
 
 	if isAdmin {
+		// 0. 恢复用户表（完整恢复所有子账号，保留当前登录管理员避免踢出会话）
+		if len(data.Users) > 0 {
+			// 物理删除除当前登录管理员以外的其他子账号，彻底防止主键与用户名唯一索引冲突
+			tx.Unscoped().Where("id != ?", currentUser.ID).Delete(&models.User{})
+
+			for _, u := range data.Users {
+				if u.ID == currentUser.ID {
+					// 当前登录的管理员：更新基本资料，但保留当前 Token 确保不断开登录会话
+					tx.Model(&models.User{}).Where("id = ?", currentUser.ID).Omit("Token").Updates(&u)
+					continue
+				}
+				// 恢复子账号：重置历史 Token 保证安全性，清空软删除标记，保留原 ID、账号、密码哈希、角色、状态等
+				u.Token = ""
+				u.DeletedAt.Valid = false
+				u.DeletedAt.Time = time.Time{}
+				tx.Create(&u)
+			}
+		}
+
 		// 1. 恢复卡片分组与图标
 		if len(data.ItemIconGroups) > 0 {
 			tx.Exec("DELETE FROM item_icon")
