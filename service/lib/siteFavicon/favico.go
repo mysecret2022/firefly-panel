@@ -129,11 +129,11 @@ func GetOneFaviconURLAndUpload(urlStr string) (string, bool) {
 	return "", false
 }
 
-func getFaviconURL(url string) ([]string, error) {
+func getFaviconURL(targetUrl string) ([]string, error) {
 	var icons []string
 	icons = make([]string, 0)
 	client := &http.Client{}
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequest("GET", targetUrl, nil)
 	if err != nil {
 		return icons, err
 	}
@@ -169,6 +169,22 @@ func getFaviconURL(url string) ([]string, error) {
 	})
 
 	if len(icons) == 0 {
+		// 探测根路径 /favicon.ico 作为兜底
+		if urlInfo, err := url.Parse(targetUrl); err == nil && urlInfo.Host != "" {
+			rootFavicon := urlInfo.Scheme + "://" + urlInfo.Host + "/favicon.ico"
+			reqHead, _ := http.NewRequest("HEAD", rootFavicon, nil)
+			if reqHead != nil {
+				reqHead.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3")
+				headResp, headErr := client.Do(reqHead)
+				if headErr == nil {
+					headResp.Body.Close()
+					if headResp.StatusCode == http.StatusOK {
+						icons = append(icons, rootFavicon)
+						return icons, nil
+					}
+				}
+			}
+		}
 		return icons, errors.New("favicon not found on the page")
 	}
 

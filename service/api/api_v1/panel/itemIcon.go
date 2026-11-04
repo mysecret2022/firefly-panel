@@ -62,6 +62,14 @@ func (a *ItemIcon) Edit(c *gin.Context) {
 		global.Db.Create(&req)
 	}
 
+	// 若卡片保存时拥有标题，且其图标属于本地上传/获取的文件，同步更新图库中该图标名称为卡片标题
+	if strings.TrimSpace(req.Title) != "" && strings.TrimSpace(req.Icon.Src) != "" {
+		cleanedSrc := strings.TrimPrefix(req.Icon.Src, "/")
+		global.Db.Model(&models.File{}).
+			Where("user_id = ? AND (src = ? OR src = ? OR src = ?)", userInfo.ID, req.Icon.Src, cleanedSrc, "./"+cleanedSrc).
+			Update("file_name", strings.TrimSpace(req.Title))
+	}
+
 	apiReturn.SuccessData(c, req)
 }
 
@@ -261,9 +269,14 @@ func (a *ItemIcon) GetSiteFavicon(c *gin.Context) {
 	}
 
 	// 保存到数据库
+	fileName := strings.TrimSpace(req.Title)
+	if fileName == "" {
+		fileName = parsedURL.Host
+	}
 	ext := path.Ext(fullUrl)
 	mFile := models.File{}
-	if _, err := mFile.AddFile(userInfo.ID, parsedURL.Host, ext, imgInfo.Name()); err != nil {
+	// 标记为应用图标分类 (fileType: 1) 并将文件名设置为卡片标题
+	if _, err := mFile.AddFileWithCategory(userInfo.ID, fileName, ext, imgInfo.Name(), 1); err != nil {
 		apiReturn.ErrorDatabase(c, err.Error())
 		return
 	}

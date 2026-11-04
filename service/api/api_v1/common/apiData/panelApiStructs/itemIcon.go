@@ -16,7 +16,8 @@ type ItemIconSaveSortRequest struct {
 }
 
 type ItemIconGetSiteFaviconReq struct {
-	Url string `json:"url"`
+	Url   string `json:"url"`
+	Title string `json:"title"`
 }
 
 type ItemIconGetSiteFaviconResp struct {

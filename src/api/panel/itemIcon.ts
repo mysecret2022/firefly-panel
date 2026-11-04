@@ -42,9 +42,12 @@ export function saveSort<T>(data: Panel.ItemIconSortRequest) {
   })
 }
 
-export function getSiteFavicon<T>(url: string) {
+export function getSiteFavicon<T>(url: string, title?: string) {
   return post<T>({
     url: '/panel/itemIcon/getSiteFavicon',
-    data: { url },
+    data: {
+      url,
+      title,
+    },
   })
 }

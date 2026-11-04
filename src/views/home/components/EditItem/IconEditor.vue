@@ -18,6 +18,7 @@ import { ItemIcon, SvgIcon } from '@/components/common'
 import { useAuthStore } from '@/store'
 import { apiRespErrMsg } from '@/utils/request/apiMessage'
 import { getPublicIcons } from '@/api/system/file'
+import { isOnlineImg } from '@/utils/is'
 
 const props = defineProps<{
   itemIcon: Panel.ItemIcon | null
@@ -82,11 +83,28 @@ async function openGalleryPicker() {
 }
 
 function handleSelectIconFromGallery(item: any) {
-  itemIconInfo.value.itemType = 2 // 设为图片类型
-  itemIconInfo.value.src = item.src
+  if (itemIconInfo.value.itemType === 3) {
+    itemIconInfo.value.src = item.src
+    itemIconInfo.value.text = item.src
+  }
+  else {
+    itemIconInfo.value.itemType = 2 // 设为图片类型
+    itemIconInfo.value.src = item.src
+  }
   handleChange()
   ms.success(`已选用图标: ${item.fileName}`)
   galleryModalVisible.value = false
+}
+
+function handleOnlineIconInput(val: string) {
+  itemIconInfo.value.text = val
+  if (isOnlineImg(val)) {
+    itemIconInfo.value.src = val
+  }
+  else {
+    itemIconInfo.value.src = ''
+  }
+  handleChange()
 }
 
 function handleIconTypeRadioChange(type: number) {
@@ -169,25 +187,39 @@ const handleUploadFinish = ({
             <NInput v-model:value="itemIconInfo.text" class="mb-[5px]" size="small" type="text" @input="handleChange" />
           </div>
 
-          <!-- 在线图标 / 管理员图库选择 -->
+          <!-- 在线图标 / 网络图片 / 管理员图库选择 -->
           <div v-if="itemIconInfo.itemType === 3">
             <div class="space-y-2">
               <NInput
-                v-model:value="itemIconInfo.text"
+                :value="itemIconInfo.text || itemIconInfo.src || ''"
                 class="mb-[5px]"
                 size="small"
                 type="text"
-                :placeholder="$t('iconItem.inputIconName')"
-                @input="handleChange"
+                placeholder="直接粘贴网络图片链接 (http/https) 或输入图标名 (如 mdi:home)"
+                clearable
+                @update:value="handleOnlineIconInput"
               />
 
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <NButton size="small" type="primary" secondary @click="openGalleryPicker">
                   <template #icon>
                     <SvgIcon icon="mingcute:more-1-fill" />
                   </template>
                   从管理员图库选择
                 </NButton>
+                <NButton
+                  size="small"
+                  quaternary
+                  type="info"
+                  tag="a"
+                  target="_blank"
+                  href="https://icon-sets.iconify.design/"
+                >
+                  在线图标库 (Iconify)
+                </NButton>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                支持直接粘贴任意网络图片/SVG直链，或使用 Iconify 矢量图标
               </div>
             </div>
           </div>
